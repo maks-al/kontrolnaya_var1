@@ -1,0 +1,19 @@
+start: definition* object
+
+definition: NAME ":=" value ";"
+object: "begin" member* "end"
+member: NAME ":=" value ";"
+
+?value: NUMBER -> number
+      | object
+      | ".{" NAME "}." -> reference
+
+NUMBER: /[+-]?[0-9]+\.[0-9]+/
+NAME: /[A-Z]+/
+LINE_COMMENT: /\*[^\r\n]*/
+BLOCK_COMMENT: /=begin[\s\S]*?=cut/
+
+%import common.WS
+%ignore WS
+%ignore LINE_COMMENT
+%ignore BLOCK_COMMENT
