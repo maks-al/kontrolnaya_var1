@@ -6,7 +6,7 @@
 
 ## Требования
 
-- Windows, Python 3.10 или новее
+- Windows, Python 3.11 или новее
 - Библиотека Lark 1.3.1
 
 ## Установка
@@ -20,9 +20,9 @@ py -m pip install -r requirements.txt
 ## Запуск
 
 ```powershell
-Get-Content -Raw -Encoding UTF8 examples\server.cfg | .\run.bat
-Get-Content -Raw -Encoding UTF8 examples\education.cfg | .\run.bat
-Get-Content -Raw -Encoding UTF8 examples\finance.cfg | .\run.bat
+cmd /d /c "run.bat < examples\server.cfg"
+cmd /d /c "run.bat < examples\education.cfg"
+cmd /d /c "run.bat < examples\finance.cfg"
 ```
 
 Программа принимает текст из стандартного ввода и не создаёт файлы
@@ -70,9 +70,10 @@ TIMEOUT = 10.50
 .\tests.bat
 ```
 
-Скрипт запускает unit-тесты и демонстрационные сценарии
+Скрипт выполняет 4 Batch-проверки, unit-тесты и сценарии
 В консоли показываются входные данные, результат и ошибки
 Проверяются все конструкции языка, вложенность и ошибки синтаксиса
+Результаты трёх примеров дополнительно разбираются стандартным tomllib
 
 ## Примеры
 
@@ -89,6 +90,7 @@ TIMEOUT = 10.50
 | Функция | Назначение |
 |---|---|
 | `parse_source()` | Разбор текста библиотекой Lark |
+| `Resolver.__init__()` | Создание таблицы констант |
 | `Resolver.start()` | Обработка объявлений и словаря |
 | `Resolver.definition()` | Объявление константы |
 | `Resolver.object()` | Обработка вложенного словаря |
@@ -100,6 +102,10 @@ TIMEOUT = 10.50
 | `to_toml()` | Создание текста TOML |
 | `translate()` | Полный перевод текста |
 | `main()` | Чтение stdin и запись stdout |
+
+Тестовые функции проверяют синтаксис, CLI, TOML и правила оформления
+`run_cli()` запускает процесс, `show()` показывает и проверяет его вывод
+`source_files()`, `functions()`, `complexity()` и `check_name()` проверяют код
 
 ## Файлы
 

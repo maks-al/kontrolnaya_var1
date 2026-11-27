@@ -77,7 +77,7 @@ class Resolver(Interpreter):
 def parse_source(text: str) -> dict:
     """Проверить синтаксис и вычислить корневой словарь"""
     try:
-        tree = PARSER.parse(text)
+        tree = PARSER.parse(text.removeprefix("\ufeff"))
     except UnexpectedInput as error:
         raise ConfigError(
             f"строка {error.line}, столбец {error.column}: "

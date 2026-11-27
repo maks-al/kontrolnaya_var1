@@ -18,5 +18,8 @@ def main() -> int:
     except ConfigError as error:
         print(f"Ошибка: {error}", file=sys.stderr)
         return 1
+    except RecursionError:
+        print("Ошибка: слишком большая вложенность", file=sys.stderr)
+        return 1
     sys.stdout.write(result)
     return 0

@@ -2,6 +2,7 @@
 
 import ast
 import re
+import tokenize
 import unittest
 from pathlib import Path
 
@@ -11,6 +12,8 @@ MAX_LINE = 80
 MAX_FUNC = 40
 MAX_ARGS = 7
 MAX_COMPLEXITY = 10
+CONSTANT = re.compile(r"[A-Z][A-Z0-9_]*\Z")
+CLASS_NAME = re.compile(r"[A-Z][A-Za-z0-9]*\Z")
 SNAKE = re.compile(r"[a-z_][a-z0-9_]*\Z")
 BRANCHES = (
     ast.If, ast.For, ast.AsyncFor, ast.While, ast.IfExp,
@@ -20,7 +23,8 @@ BRANCHES = (
 
 def source_files():
     """Найти Python-файлы проекта и тестов"""
-    return sorted(ROOT.rglob("*.py"))
+    return sorted([ROOT / "run.py", *ROOT.glob("src/*.py"),
+                   *ROOT.glob("tests/*.py")])
 
 
 def functions(tree):
@@ -39,7 +43,9 @@ def complexity(func):
         if isinstance(node, ast.BoolOp):
             total += len(node.values) - 1
         if isinstance(node, ast.comprehension):
-            total += 1
+            total += 1 + len(node.ifs)
+        if isinstance(node, ast.Try):
+            total += bool(node.orelse)
     return total
 
 
@@ -76,27 +82,51 @@ class StyleTests(unittest.TestCase):
                     self.assertLessEqual(count, MAX_ARGS)
 
     def test_function_docs(self):
-        """Каждая функция имеет настоящий docstring"""
+        """Модули, классы и функции содержат настоящие docstring"""
         for path in source_files():
             tree = ast.parse(path.read_text(encoding="utf-8"))
-            for func in functions(tree):
-                with self.subTest(file=path.name, name=func.name):
-                    self.assertIsNotNone(ast.get_docstring(func))
-                    for line in func.body[1:]:
-                        is_string = isinstance(line, ast.Expr)
-                        if is_string:
-                            is_string = isinstance(line.value, ast.Constant)
-                        if is_string:
-                            is_string = isinstance(line.value.value, str)
-                        self.assertFalse(is_string)
+            scopes = (ast.Module, ast.ClassDef, ast.FunctionDef)
+            docs = set()
+            for node in ast.walk(tree):
+                if isinstance(node, scopes):
+                    self.assertIsNotNone(ast.get_docstring(node), path.name)
+                    docs.add(node.body[0])
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Expr) and isinstance(
+                    node.value, ast.Constant
+                ):
+                    if isinstance(node.value.value, str):
+                        self.assertIn(node, docs, path.name)
+
+    def test_no_comments(self):
+        """Документация Python не заменяется комментариями"""
+        for path in source_files():
+            with tokenize.open(path) as file:
+                tokens = tokenize.generate_tokens(file.readline)
+                for token in tokens:
+                    self.assertNotEqual(token.type, tokenize.COMMENT)
 
     def test_snake_case(self):
-        """Функции и методы именуются по PEP 8"""
+        """Проверить функции, аргументы, псевдонимы и имена классов"""
         for path in source_files():
             tree = ast.parse(path.read_text(encoding="utf-8"))
-            for func in functions(tree):
-                with self.subTest(file=path.name, name=func.name):
-                    self.assertRegex(func.name, SNAKE)
+            for node in ast.walk(tree):
+                with self.subTest(file=path.name):
+                    self.check_name(node)
+
+    def check_name(self, node):
+        """Проверить имя соответствующего элемента Python"""
+        if isinstance(node, ast.FunctionDef):
+            self.assertRegex(node.name, SNAKE)
+        if isinstance(node, ast.arg):
+            self.assertRegex(node.arg, SNAKE)
+        if isinstance(node, ast.alias) and node.asname:
+            self.assertRegex(node.asname, SNAKE)
+        if isinstance(node, ast.ClassDef):
+            self.assertRegex(node.name, CLASS_NAME)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            self.assertTrue(SNAKE.fullmatch(node.id) or
+                            CONSTANT.fullmatch(node.id), node.id)
 
     def test_complexity(self):
         """У функций не больше 10 путей выполнения"""

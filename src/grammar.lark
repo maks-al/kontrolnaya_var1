@@ -1,14 +1,16 @@
 start: definition* object
 
 definition: NAME ":=" value ";"
-object: "begin" member* "end"
+object: _BEGIN member* _END
 member: NAME ":=" value ";"
 
 ?value: NUMBER -> number
       | object
       | ".{" NAME "}." -> reference
 
-NUMBER: /[+-]?[0-9]+\.[0-9]+/
+_BEGIN: /begin(?![A-Za-z0-9_])/
+_END: /end(?![A-Za-z0-9_])/
+NUMBER: /[+-]?\d+\.\d+/
 NAME: /[A-Z]+/
 LINE_COMMENT: /\*[^\r\n]*/
 BLOCK_COMMENT: /=begin[\s\S]*?=cut/

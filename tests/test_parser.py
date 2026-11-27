@@ -27,6 +27,22 @@ class ParserTests(unittest.TestCase):
         """Числа с нулями переводятся в допустимый TOML"""
         self.assertEqual(translate("begin A := 0001.20; end"), "A = 1.20\n")
 
+    def test_unicode_digits(self):
+        """Десятичные цифры переводятся в ASCII для TOML"""
+        source = "begin A := ١٢.٣٤; end"
+        self.assertEqual(translate(source), "A = 12.34\n")
+
+    def test_utf8_bom(self):
+        """Маркер BOM в начале файла не входит в синтаксис"""
+        self.assertEqual(translate("\ufeffbegin end"), "")
+
+    def test_keyword_boundaries(self):
+        """Ключевые слова не сливаются с именами и друг с другом"""
+        for source in ("beginend", "beginA := 1.0; end", "begin endA"):
+            with self.subTest(source=source):
+                with self.assertRaises(ConfigError):
+                    translate(source)
+
     def test_invalid_numbers(self):
         """Целые числа и числа без дробных цифр запрещены"""
         for value in ("1", ".5", "2.", "1e3", "1.2e3", "--1.0"):

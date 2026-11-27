@@ -2,8 +2,11 @@
 
 import subprocess
 import sys
+import tomllib
 import unittest
+from decimal import Decimal
 from pathlib import Path
+
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -11,12 +14,12 @@ ROOT = Path(__file__).resolve().parent.parent
 def run_cli(text: str) -> subprocess.CompletedProcess:
     """Запустить транслятор с текстом из stdin"""
     if sys.platform == "win32":
-        cmd = ["cmd", "/c", str(ROOT / "run.bat")]
+        cmd = ["cmd", "/d", "/c", "run.bat"]
     else:
-        cmd = [sys.executable, str(ROOT / "run.py")]
+        cmd = [sys.executable, "-X", "utf8", str(ROOT / "run.py")]
     return subprocess.run(
         cmd, input=text, text=True, encoding="utf-8",
-        capture_output=True, cwd=ROOT, check=False
+        capture_output=True, cwd=ROOT, check=False, timeout=30
     )
 
 
@@ -46,6 +49,8 @@ class CliTests(unittest.TestCase):
 
     def test_examples(self):
         """Три предметные области имеют ожидаемый вывод"""
+        from src.parser import parse_source
+
         for name in ("server", "education", "finance"):
             with self.subTest(name=name):
                 source = (ROOT / "examples" / f"{name}.cfg").read_text(
@@ -57,6 +62,8 @@ class CliTests(unittest.TestCase):
                 result = run_cli(source)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected)
+                data = tomllib.loads(result.stdout, parse_float=Decimal)
+                self.assertEqual(data, parse_source(source))
 
 
 if __name__ == "__main__":
